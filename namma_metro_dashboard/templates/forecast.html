@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+{% block title %}Forecast — Namma Metro{% endblock %}
+{% block page_title %}Forecast{% endblock %}
+{% block page_subtitle %}ML-powered ridership prediction{% endblock %}
+
+{% block content %}
+
+<!-- Horizon selector -->
+<div class="filter-bar mb-4">
+  <form method="get" action="/forecast">
+    <div class="row g-3 align-items-end">
+      <div class="col-auto">
+        <label>Forecast Horizon</label>
+        <select name="horizon" class="form-select form-select-sm" style="width:160px;">
+          {% for h in [7, 14, 30, 60, 90] %}
+            <option value="{{ h }}" {% if h == horizon %}selected{% endif %}>{{ h }} days</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-auto">
+        <button type="submit" class="btn-apply">
+          <i class="bi bi-calculator me-1"></i> Run Forecast
+        </button>
+      </div>
+      <div class="col-auto">
+        <div class="metric-pill">
+          <i class="bi bi-cpu"></i>
+          Best model: <strong class="ms-1" style="color:var(--teal)">{{ best_model }}</strong>
+        </div>
+      </div>
+      {% if prophet_available %}
+      <div class="col-auto">
+        <div class="metric-pill" style="color:var(--teal)">
+          <i class="bi bi-check-circle"></i> Prophet available
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </form>
+</div>
+
+<!-- Model comparison cards -->
+<div class="row g-3 mb-4">
+  {% for model_name, m in metrics.items() %}
+  <div class="col-12 col-md-4">
+    <div class="kpi-card" style="position:relative; align-items:stretch;">
+      {% if model_name == best_model %}
+      <div style="position:absolute;top:14px;right:14px;">
+        <span style="background:rgba(20,184,166,0.12);color:var(--teal);font-size:0.7rem;font-weight:700;border-radius:5px;padding:3px 9px;">
+          ★ BEST
+        </span>
+      </div>
+      {% endif %}
+      <div class="kpi-icon-box" style="--kpi-bg:{% if model_name == best_model %}#E0F2F1{% else %}#F5F4FA{% endif %}; --kpi-fg:{% if model_name == best_model %}#14B8A6{% else %}#80808C{% endif %};">
+        <i class="bi bi-cpu"></i>
+      </div>
+      <div class="kpi-body">
+        <div class="kpi-label">{{ model_name }}</div>
+        <div class="row g-2 mt-1">
+          <div class="col-6">
+            <div style="font-size:0.7rem;color:var(--muted)">RMSE</div>
+            <div style="font-size:0.95rem;font-weight:700;">{{ "{:,.0f}".format(m.rmse) }}</div>
+          </div>
+          <div class="col-6">
+            <div style="font-size:0.7rem;color:var(--muted)">MAE</div>
+            <div style="font-size:0.95rem;font-weight:700;">{{ "{:,.0f}".format(m.mae) }}</div>
+          </div>
+          <div class="col-6">
+            <div style="font-size:0.7rem;color:var(--muted)">R²</div>
+            <div style="font-size:0.95rem;font-weight:700;">{{ m.r2 }}</div>
+          </div>
+          <div class="col-6">
+            <div style="font-size:0.7rem;color:var(--muted)">MAPE</div>
+            <div style="font-size:0.95rem;font-weight:700;">{{ m.mape }}%</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- Forecast Chart -->
+<div class="row g-3 mb-3">
+  <div class="col-12">
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <span class="chart-card-title">Forecast — Next {{ horizon }} Days ({{ best_model }})</span>
+        <span class="metric-pill"><i class="bi bi-shield-check"></i> 95% Confidence Band</span>
+      </div>
+      <div class="chart-card-body">
+        <div id="chart-forecast" class="chart-container" style="min-height:360px;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Forecast Table -->
+<div class="row g-3">
+  <div class="col-12 col-lg-8">
+    <div class="data-table">
+      <div class="chart-card-header" style="padding-bottom:16px;">
+        <span class="chart-card-title">Forecast Values — Next {{ horizon }} Days</span>
+      </div>
+      <div style="max-height:380px;overflow-y:auto;">
+        <table class="table table-borderless mb-0">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Date</th>
+              <th>Predicted</th>
+              <th>Lower Bound</th>
+              <th>Upper Bound</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in fc_table %}
+            <tr>
+              <td style="color:var(--muted)">{{ loop.index }}</td>
+              <td>{{ row.date }}</td>
+              <td><strong>{{ row.yhat }}</strong></td>
+              <td style="color:var(--muted)">{{ row.yhat_lower }}</td>
+              <td style="color:var(--muted)">{{ row.yhat_upper }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-12 col-lg-4">
+    <div class="chart-card h-100" style="padding:22px;">
+      <div style="font-size:0.78rem;font-weight:700;margin-bottom:16px;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em;">
+        How the Model Works
+      </div>
+      <div style="font-size:0.85rem;color:var(--text);line-height:1.7;">
+        <p><strong style="color:var(--purple)">Feature Engineering</strong><br>
+        Uses lag features (1, 7, 30 days), rolling means, weekday, month, and ordinal date encoding.</p>
+        <p><strong style="color:var(--teal)">Model Selection</strong><br>
+        {{ best_model }} was chosen automatically based on lowest RMSE on the held-out 20% test set.</p>
+        <p><strong style="color:var(--orange)">Confidence Interval</strong><br>
+        ±1.96σ around the point estimate, calibrated from historical residuals.</p>
+        {% if not prophet_available %}
+        <p style="color:var(--muted);font-size:0.78rem;">
+          <i class="bi bi-info-circle"></i>
+          Install <code>prophet</code> for time-series decomposition forecasting.
+        </p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const chartData = {{ chart | tojson }};
+  window.addEventListener('DOMContentLoaded', () => {
+    renderChart('chart-forecast', chartData);
+  });
+</script>
+{% endblock %}

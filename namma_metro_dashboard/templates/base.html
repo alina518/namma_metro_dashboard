@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>{% block title %}Namma Metro Analytics{% endblock %}</title>
+
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet"/>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet"/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+  <script src="{{ url_for('static', filename='js/plotly.min.js') }}"></script>
+
+  <style>
+    :root {
+      --bg:        #FAFAFB;
+      --surface:   #FFFFFF;
+      --surface2:  #F5F4FA;
+      --border:    #E9E8EF;
+      --text:      #16161D;
+      --muted:     #80808C;
+      --purple:    #8B5CF6;
+      --purple-dk: #7C3AED;
+      --pink:      #EC4899;
+      --teal:      #14B8A6;
+      --green:     #10B981;
+      --red:       #EF4444;
+      --orange:    #F59E0B;
+      --sidebar-w: 264px;
+      --topbar-h:  84px;
+      --radius:    14px;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', sans-serif;
+      font-size: 0.92rem;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ── Sidebar ── */
+    .sidebar {
+      position: fixed; top: 0; left: 0;
+      width: var(--sidebar-w); height: 100vh;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex; flex-direction: column;
+      z-index: 100;
+      transition: transform 0.3s ease;
+    }
+    .sidebar-logo {
+      padding: 24px 24px 22px;
+      display: flex; align-items: center; gap: 12px;
+    }
+    .sidebar-logo .logo-badge {
+      width: 42px; height: 42px; border-radius: 12px;
+      background: linear-gradient(135deg, #F3EFFE, #FCE7F3);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.3rem; flex-shrink: 0;
+    }
+    .sidebar-logo .brand-text { display: flex; flex-direction: column; }
+    .sidebar-logo .brand-name {
+      font-size: 1rem; font-weight: 700; color: var(--text);
+      line-height: 1.2;
+    }
+    .sidebar-logo .brand-sub {
+      font-size: 0.74rem; color: var(--muted); margin-top: 1px;
+    }
+    .sidebar-nav { flex: 1; padding: 8px 16px; overflow-y: auto; }
+    .nav-section-label {
+      font-size: 0.66rem; font-weight: 700; letter-spacing: 0.1em;
+      color: var(--muted); text-transform: uppercase;
+      padding: 18px 12px 8px;
+    }
+    .nav-link-item {
+      display: flex; align-items: center; gap: 12px;
+      padding: 10px 12px; border-radius: 10px;
+      color: #4B4B57; font-size: 0.88rem; font-weight: 500;
+      text-decoration: none; cursor: pointer;
+      transition: all 0.15s;
+      margin-bottom: 2px;
+    }
+    .nav-link-item i { font-size: 1.05rem; width: 20px; text-align: center; color: #9494A0; }
+    .nav-link-item:hover { background: var(--surface2); color: var(--text); }
+    .nav-link-item.active {
+      background: #F3EFFE;
+      color: var(--purple-dk);
+      font-weight: 600;
+    }
+    .nav-link-item.active i { color: var(--purple-dk); }
+    .sidebar-footer {
+      padding: 18px 20px;
+      border-top: 1px solid var(--border);
+      font-size: 0.74rem; color: var(--muted);
+    }
+    .sidebar-illustration {
+      padding: 0 20px 16px; opacity: 0.9;
+    }
+
+    /* ── Main layout ── */
+    .main-wrapper {
+      margin-left: var(--sidebar-w);
+      min-height: 100vh;
+      display: flex; flex-direction: column;
+    }
+
+    /* ── Topbar ── */
+    .topbar {
+      min-height: var(--topbar-h);
+      background: var(--bg);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 28px 40px 0;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .topbar .page-title {
+      font-size: 1.7rem; font-weight: 800;
+      letter-spacing: -0.01em;
+      color: var(--text);
+    }
+    .topbar .page-subtitle {
+      font-size: 0.88rem; color: var(--muted); margin-top: 4px;
+    }
+    .topbar-right { display: flex; align-items: center; gap: 10px; }
+    .meta-badge {
+      font-size: 0.8rem; color: var(--text); font-weight: 500;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px; padding: 9px 16px;
+      display: flex; align-items: center; gap: 8px;
+      cursor: pointer;
+    }
+    .meta-badge i { color: var(--muted); }
+    .theme-toggle {
+      background: var(--surface); border: 1px solid var(--border);
+      color: var(--muted); width: 38px; height: 38px;
+      border-radius: 10px; display: flex; align-items: center;
+      justify-content: center; cursor: pointer; flex-shrink: 0;
+    }
+    .theme-toggle:hover { color: var(--text); border-color: var(--purple); }
+
+    /* ── Content ── */
+    .page-content { padding: 28px 40px 48px; flex: 1; max-width: 1560px; width: 100%; }
+
+    /* ── KPI Cards ── */
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 20px 22px;
+      display: flex; align-items: flex-start; gap: 14px;
+      height: 100%;
+    }
+    .kpi-icon-box {
+      width: 44px; height: 44px; border-radius: 11px;
+      background: var(--kpi-bg, #F3EFFE);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.15rem; flex-shrink: 0;
+      color: var(--kpi-fg, #8B5CF6);
+    }
+    .kpi-body { flex: 1; min-width: 0; }
+    .kpi-label {
+      font-size: 0.82rem; font-weight: 500;
+      color: var(--muted); margin-bottom: 8px;
+    }
+    .kpi-value-row {
+      display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap;
+    }
+    .kpi-value {
+      font-size: 1.5rem; font-weight: 800;
+      color: var(--text); line-height: 1.1;
+    }
+    .kpi-delta {
+      font-size: 0.82rem; font-weight: 600;
+      display: inline-flex; align-items: center; gap: 2px;
+    }
+    .kpi-delta.up { color: var(--green); }
+    .kpi-delta.down { color: var(--red); }
+    .kpi-sub {
+      font-size: 0.78rem; color: var(--muted); margin-top: 6px;
+    }
+
+    /* ── Chart cards ── */
+    .chart-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius); overflow: hidden;
+      height: 100%;
+    }
+    .chart-card-header {
+      padding: 20px 24px 4px;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; flex-wrap: wrap;
+    }
+    .chart-card-title {
+      font-size: 1rem; font-weight: 700; color: var(--text);
+    }
+    .chart-card-body { padding: 8px 16px 16px; }
+    .chart-container { min-height: 300px; }
+    .chart-select {
+      font-size: 0.8rem; border: 1px solid var(--border);
+      border-radius: 8px; padding: 6px 12px; color: var(--text);
+      background: var(--surface);
+    }
+
+    /* ── Filter bar ── */
+    .filter-bar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 20px 24px;
+      margin-bottom: 24px;
+    }
+    .filter-bar label { font-size: 0.78rem; color: var(--muted); margin-bottom: 6px; display: block; font-weight: 500; }
+    .filter-bar .form-control,
+    .filter-bar .form-select {
+      background: var(--surface2); border: 1px solid var(--border);
+      color: var(--text); font-size: 0.85rem;
+      border-radius: 9px;
+    }
+    .filter-bar .form-control:focus,
+    .filter-bar .form-select:focus {
+      background: var(--surface); color: var(--text);
+      border-color: var(--purple);
+      box-shadow: 0 0 0 3px rgba(139,92,246,0.15);
+    }
+    .filter-bar .btn-apply {
+      background: var(--purple); border: none; color: white;
+      font-size: 0.85rem; font-weight: 600;
+      padding: 9px 22px; border-radius: 9px;
+      cursor: pointer; transition: background 0.15s;
+    }
+    .filter-bar .btn-apply:hover { background: var(--purple-dk); }
+
+    /* ── Tables ── */
+    .data-table {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius); overflow: hidden;
+    }
+    .data-table table { margin: 0; }
+    .data-table thead th {
+      background: var(--surface2);
+      border-color: var(--border);
+      font-size: 0.72rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.06em;
+      color: var(--muted); padding: 13px 18px;
+    }
+    .data-table tbody td {
+      border-color: var(--border);
+      padding: 12px 18px; color: var(--text);
+      font-size: 0.86rem;
+    }
+    .data-table tbody tr:hover { background: var(--surface2); }
+
+    /* ── Badges ── */
+    .type-spike   { background: rgba(245,158,11,0.12); color: var(--orange); border-radius: 6px; padding: 3px 10px; font-size: 0.76rem; font-weight: 600; }
+    .type-drop    { background: rgba(239,68,68,0.1);   color: var(--red);    border-radius: 6px; padding: 3px 10px; font-size: 0.76rem; font-weight: 600; }
+    .type-unusual { background: rgba(139,92,246,0.1);  color: var(--purple); border-radius: 6px; padding: 3px 10px; font-size: 0.76rem; font-weight: 600; }
+    .type-normal  { background: rgba(20,184,166,0.1);  color: var(--teal);   border-radius: 6px; padding: 3px 10px; font-size: 0.76rem; font-weight: 600; }
+
+    /* ── Utilities ── */
+    .metric-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 20px; padding: 5px 13px;
+      font-size: 0.78rem; color: var(--muted); font-weight: 500;
+    }
+
+    /* ── Legend dots (donut) ── */
+    .legend-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; }
+    .legend-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+    .legend-label { font-size: 0.86rem; color: var(--text); font-weight: 600; }
+    .legend-value { font-size: 0.8rem; color: var(--muted); }
+
+    /* ── Responsive ── */
+    @media (max-width: 768px) {
+      .sidebar { transform: translateX(-100%); }
+      .sidebar.open { transform: translateX(0); }
+      .main-wrapper { margin-left: 0; }
+      .topbar { padding: 20px 20px 0; }
+      .page-content { padding: 20px 20px 32px; }
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  </style>
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+
+<nav class="sidebar" id="sidebar">
+  <div class="sidebar-logo">
+    <div class="logo-badge">🚇</div>
+    <div class="brand-text">
+      <div class="brand-name">Namma Metro</div>
+      <div class="brand-sub">Smart Analytics</div>
+    </div>
+  </div>
+  <div class="sidebar-nav">
+    <div class="nav-section-label">Main</div>
+    <a href="/" class="nav-link-item {% if request.endpoint == 'dashboard' %}active{% endif %}">
+      <i class="bi bi-grid-1x2"></i> Dashboard
+    </a>
+    <a href="/analytics" class="nav-link-item {% if request.endpoint == 'analytics' %}active{% endif %}">
+      <i class="bi bi-bar-chart-line"></i> Analytics
+    </a>
+
+    <div class="nav-section-label">ML Models</div>
+    <a href="/forecast" class="nav-link-item {% if request.endpoint == 'forecast' %}active{% endif %}">
+      <i class="bi bi-graph-up-arrow"></i> Forecast
+    </a>
+    <a href="/anomalies" class="nav-link-item {% if request.endpoint == 'anomalies' %}active{% endif %}">
+      <i class="bi bi-exclamation-triangle"></i> Anomalies
+    </a>
+
+    <div class="nav-section-label">Data</div>
+    <a href="/api/refresh" class="nav-link-item" onclick="refreshData(event)">
+      <i class="bi bi-arrow-clockwise"></i> Refresh Data
+    </a>
+    <a href="https://github.com/thecont1/namma-metro-ridership-tracker" target="_blank" class="nav-link-item">
+      <i class="bi bi-github"></i> Source Repo
+    </a>
+  </div>
+  <div class="sidebar-footer">
+    © 2026 Namma Metro<br>Data via BMRCL / GitHub
+  </div>
+</nav>
+
+<div class="main-wrapper">
+  <div class="topbar">
+    <div>
+      <button class="theme-toggle d-md-none mb-2" onclick="toggleSidebar()">
+        <i class="bi bi-list"></i>
+      </button>
+      <div class="page-title">{% block page_title %}Dashboard{% endblock %}</div>
+      <div class="page-subtitle">{% block page_subtitle %}Overview of Namma Metro ridership{% endblock %}</div>
+    </div>
+    <div class="topbar-right">
+      <div class="meta-badge" id="cache-status">
+        <i class="bi bi-calendar3"></i> Live data
+      </div>
+    </div>
+  </div>
+
+  <div class="page-content">
+    {% block content %}{% endblock %}
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+  function toggleSidebar() {
+    document.getElementById('sidebar').classList.toggle('open');
+  }
+
+  function refreshData(e) {
+    e.preventDefault();
+    const badge = document.getElementById('cache-status');
+    badge.innerHTML = '<i class="bi bi-arrow-repeat"></i> Refreshing…';
+    fetch('/api/refresh')
+      .then(r => r.json())
+      .then(() => {
+        badge.innerHTML = '<i class="bi bi-check-circle"></i> Refreshed';
+        setTimeout(() => location.reload(), 800);
+      })
+      .catch(() => {
+        badge.innerHTML = '<i class="bi bi-x-circle"></i> Error — retry';
+      });
+  }
+
+  fetch('/api/cache')
+    .then(r => r.json())
+    .then(d => {
+      const badge = document.getElementById('cache-status');
+      if (d.cached) {
+        badge.innerHTML = '<i class="bi bi-calendar3"></i> Cached · ' + d.expires_in_minutes + 'm left';
+      }
+    });
+
+  function renderChart(divId, jsonStr) {
+    const el = document.getElementById(divId);
+    if (!el) return;
+
+    if (typeof Plotly === 'undefined') {
+      el.innerHTML = '<div style="color:var(--red);font-size:0.8rem;text-align:center;padding:20px;">Plotly library failed to load.<br>Check your network/ad-blocker and reload.</div>';
+      console.error('Chart render error:', divId, 'Plotly is not defined');
+      return;
+    }
+    if (!jsonStr || jsonStr === '{}') {
+      el.innerHTML = '<div style="color:var(--muted);font-size:0.8rem;text-align:center;padding:20px;">No data available</div>';
+      return;
+    }
+    if (typeof jsonStr !== 'string') {
+      el.innerHTML = '<div style="color:var(--red);font-size:0.8rem;text-align:center;padding:20px;">Chart data was not a string (got ' + typeof jsonStr + ')</div>';
+      console.error('Chart render error:', divId, 'expected string, got', typeof jsonStr);
+      return;
+    }
+    try {
+      const fig = JSON.parse(jsonStr);
+      Plotly.newPlot(el, fig.data || [], Object.assign({autosize: true}, fig.layout || {}), {
+        responsive: true,
+        displayModeBar: true,
+        modeBarButtonsToRemove: [
+          'select2d', 'lasso2d', 'autoScale2d',
+          'hoverClosestCartesian', 'hoverCompareCartesian',
+          'toggleSpikelines',
+        ],
+        displaylogo: false,
+      });
+    } catch(e) {
+      console.error('Chart render error:', divId, e);
+      el.innerHTML = '<div style="color:var(--red);font-size:0.8rem;text-align:center;padding:20px;">Chart failed to render: ' + e.message + '</div>';
+    }
+  }
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

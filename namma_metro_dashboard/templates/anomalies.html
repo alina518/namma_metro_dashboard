@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% block title %}Anomalies — Namma Metro{% endblock %}
+{% block page_title %}Anomalies{% endblock %}
+{% block page_subtitle %}Isolation Forest anomaly detection{% endblock %}
+
+{% block content %}
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3">
+    <div class="kpi-card">
+      <div class="kpi-icon-box" style="--kpi-bg:#F3EFFE; --kpi-fg:#8B5CF6;">
+        <i class="bi bi-calendar3"></i>
+      </div>
+      <div class="kpi-body">
+        <div class="kpi-label">Days Analysed</div>
+        <div class="kpi-value">{{ summary.total_days }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="kpi-card">
+      <div class="kpi-icon-box" style="--kpi-bg:#FEE2E2; --kpi-fg:#EF4444;">
+        <i class="bi bi-exclamation-diamond"></i>
+      </div>
+      <div class="kpi-body">
+        <div class="kpi-label">Anomalies Found</div>
+        <div class="kpi-value" style="color:var(--red)">{{ summary.anomaly_count }}</div>
+        <div class="kpi-sub">{{ summary.anomaly_pct }}% of data</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="kpi-card">
+      <div class="kpi-icon-box" style="--kpi-bg:#FEF3C7; --kpi-fg:#F59E0B;">
+        <i class="bi bi-graph-up"></i>
+      </div>
+      <div class="kpi-body">
+        <div class="kpi-label">Spikes / Drops</div>
+        <div class="kpi-value">{{ summary.spike_count }} / {{ summary.drop_count }}</div>
+        <div class="kpi-sub">{{ summary.unusual_count }} unusual</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="kpi-card">
+      <div class="kpi-icon-box" style="--kpi-bg:#E0F2F1; --kpi-fg:#14B8A6;">
+        <i class="bi bi-bar-chart"></i>
+      </div>
+      <div class="kpi-body">
+        <div class="kpi-label">Avg Anomaly vs Normal</div>
+        <div class="kpi-value">{{ "{:,.0f}".format(summary.avg_anomaly_ridership) }}</div>
+        <div class="kpi-sub">Normal avg: {{ "{:,.0f}".format(summary.avg_normal_ridership) }}</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-12">
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <span class="chart-card-title">Anomaly Detection — Isolation Forest</span>
+        <div class="d-flex gap-2">
+          <span class="type-spike">▲ Spike</span>
+          <span class="type-drop">▼ Drop</span>
+          <span class="type-unusual">◆ Unusual</span>
+        </div>
+      </div>
+      <div class="chart-card-body">
+        <div id="chart-anomalies" class="chart-container" style="min-height:360px;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-12">
+    <div class="data-table">
+      <div class="chart-card-header" style="padding-bottom:16px;">
+        <span class="chart-card-title">Anomaly Log ({{ table | length }} events)</span>
+        <span class="metric-pill"><i class="bi bi-sort-down"></i>Sorted by anomaly score</span>
+      </div>
+      <div style="max-height:480px;overflow-y:auto;">
+        <table class="table table-borderless mb-0">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Date</th>
+              <th>Ridership</th>
+              <th>Type</th>
+              <th>Day-on-Day Change</th>
+              <th>Anomaly Score</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in table %}
+            <tr>
+              <td style="color:var(--muted)">{{ loop.index }}</td>
+              <td><strong>{{ row.date }}</strong></td>
+              <td>{{ row.ridership }}</td>
+              <td>
+                <span class="type-{{ row.anomaly_type | lower }}">
+                  {% if row.anomaly_type == 'Spike' %}▲
+                  {% elif row.anomaly_type == 'Drop' %}▼
+                  {% else %}◆{% endif %}
+                  {{ row.anomaly_type }}
+                </span>
+              </td>
+              <td style="color: {% if '-' in row.pct_change %}var(--red){% else %}var(--teal){% endif %}">
+                {{ row.pct_change }}
+              </td>
+              <td style="color:var(--muted);font-family:monospace;font-size:0.8rem;">
+                {{ row.anomaly_score }}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mt-1">
+  <div class="col-12">
+    <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px 20px;font-size:0.82rem;color:var(--muted);">
+      <i class="bi bi-info-circle me-2"></i>
+      <strong style="color:var(--text)">Method:</strong> Isolation Forest with 200 estimators and {{ summary.anomaly_pct }}% contamination rate.
+      Features: ridership level, day-of-week, month, rolling 7/30-day means, z-score, and day-on-day change.
+      Score closer to −1 = most anomalous.
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const chartData = {{ chart | tojson }};
+  window.addEventListener('DOMContentLoaded', () => {
+    renderChart('chart-anomalies', chartData);
+  });
+</script>
+{% endblock %}

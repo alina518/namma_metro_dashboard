@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% block title %}Analytics — Namma Metro{% endblock %}
+{% block page_title %}Analytics{% endblock %}
+{% block page_subtitle %}Trends, seasonality, and deeper patterns{% endblock %}
+
+{% block content %}
+
+<div class="d-flex flex-wrap gap-2 mb-4">
+  <div class="metric-pill"><i class="bi bi-calendar3"></i>{{ kpis.first_date }} → {{ kpis.last_date }}</div>
+  <div class="metric-pill"><i class="bi bi-database"></i>{{ kpis.total_days }} data points</div>
+  <div class="metric-pill" style="color:var(--green);"><i class="bi bi-arrow-up"></i>YoY {{ '{:+.1f}'.format(kpis.yoy_growth_pct) }}%</div>
+  <div class="metric-pill" style="color:var(--green);"><i class="bi bi-arrow-up"></i>MoM {{ '{:+.1f}'.format(kpis.mom_growth_pct) }}%</div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-12">
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <span class="chart-card-title">Trend Analysis — Moving Averages (7-day & 30-day)</span>
+        <span class="metric-pill">Rolling Mean</span>
+      </div>
+      <div class="chart-card-body">
+        <div id="chart-ma" class="chart-container" style="min-height:320px;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-12 col-lg-8">
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <span class="chart-card-title">Monthly Ridership Comparison</span>
+        <span class="metric-pill">Column Chart · MoM Growth</span>
+      </div>
+      <div class="chart-card-body">
+        <div id="chart-monthly" class="chart-container" style="min-height:300px;"></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-12 col-lg-4">
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <span class="chart-card-title">Station Performance</span>
+        <span class="metric-pill">Top &amp; Bottom Days</span>
+      </div>
+      <div class="chart-card-body">
+        <div id="chart-yearly" class="chart-container" style="min-height:300px;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-12 col-lg-5">
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <span class="chart-card-title">Weekly Usage Pattern</span>
+        <span class="metric-pill"><i class="bi bi-hexagon"></i> Radar</span>
+      </div>
+      <div class="chart-card-body">
+        <div id="chart-weekday" class="chart-container" style="min-height:280px;"></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-12 col-lg-7">
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <span class="chart-card-title">Growth Analysis</span>
+        <span class="metric-pill">Waterfall · Monthly Δ</span>
+      </div>
+      <div class="chart-card-body">
+        <div id="chart-growth" class="chart-container" style="min-height:280px;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-12">
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <span class="chart-card-title">Seasonal Patterns</span>
+        <span class="metric-pill">Monthly & Weekday</span>
+      </div>
+      <div class="chart-card-body">
+        <div id="chart-seasonal" class="chart-container" style="min-height:300px;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-12">
+    <div class="data-table">
+      <div class="chart-card-header" style="padding-bottom:16px;">
+        <span class="chart-card-title">Key Statistics</span>
+      </div>
+      <table class="table table-borderless mb-0">
+        <thead>
+          <tr>
+            <th>Metric</th><th>Value</th><th>Metric</th><th>Value</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Total Ridership</td>
+            <td><strong>{{ "{:,}".format(kpis.total_ridership) }}</strong></td>
+            <td>All-Time Peak</td>
+            <td><strong>{{ "{:,}".format(kpis.highest_ridership) }}</strong> ({{ kpis.highest_day }})</td>
+          </tr>
+          <tr>
+            <td>Daily Average</td>
+            <td><strong>{{ "{:,}".format(kpis.avg_daily_ridership) }}</strong></td>
+            <td>All-Time Low</td>
+            <td><strong>{{ "{:,}".format(kpis.lowest_ridership) }}</strong> ({{ kpis.lowest_day }})</td>
+          </tr>
+          <tr>
+            <td>30-Day Average</td>
+            <td><strong>{{ "{:,}".format(kpis.avg_30d_ridership) }}</strong></td>
+            <td>YoY Growth</td>
+            <td style="color: {% if kpis.yoy_growth_pct >= 0 %}var(--green){% else %}var(--red){% endif %}">
+              <strong>{{ '{:+.2f}'.format(kpis.yoy_growth_pct) }}%</strong>
+            </td>
+          </tr>
+          <tr>
+            <td>Data Range</td>
+            <td colspan="3"><strong>{{ kpis.first_date }}</strong> to <strong>{{ kpis.last_date }}</strong> ({{ kpis.total_days }} days)</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const charts = {{ charts | tojson }};
+  window.addEventListener('DOMContentLoaded', () => {
+    renderChart('chart-ma',       charts.moving_avg);
+    renderChart('chart-monthly',  charts.monthly);
+    renderChart('chart-yearly',   charts.yearly);
+    renderChart('chart-weekday',  charts.weekday);
+    renderChart('chart-growth',   charts.growth);
+    renderChart('chart-seasonal', charts.seasonal);
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Error — Namma Metro{% endblock %}
+{% block page_title %}Something went wrong{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column align-items-center justify-content-center" style="min-height:50vh;text-align:center;">
+  <div style="font-size:3rem;margin-bottom:16px;">🚇</div>
+  <h3 style="font-weight:800;margin-bottom:8px;">Data Unavailable</h3>
+  <p style="color:var(--muted);max-width:480px;margin-bottom:24px;">{{ msg }}</p>
+  <div class="d-flex gap-3">
+    <a href="/" class="btn-apply" style="text-decoration:none;display:inline-block;">
+      <i class="bi bi-house me-1"></i> Dashboard
+    </a>
+    <a href="/api/refresh" onclick="refreshData(event)" class="btn-apply"
+       style="text-decoration:none;display:inline-block;background:var(--surface2);color:var(--text);border:1px solid var(--border);">
+      <i class="bi bi-arrow-clockwise me-1"></i> Retry
+    </a>
+  </div>
+</div>
+{% endblock %}

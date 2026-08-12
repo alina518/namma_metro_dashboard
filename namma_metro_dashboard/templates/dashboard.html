@@ -1,0 +1,206 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — Namma Metro Analytics{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+{% block page_subtitle %}Overview of Namma Metro ridership{% endblock %}
+
+{% block content %}
+
+<!-- Filter Bar -->
+<div class="filter-bar">
+  <form method="get" action="/" id="filterForm">
+    <div class="row g-3 align-items-end mb-3">
+      <div class="col-6 col-md-3">
+        <label>Start Date</label>
+        <input type="date" name="start_date" class="form-control form-control-sm"
+               value="{{ start_date }}" min="{{ date_min }}" max="{{ date_max }}"/>
+      </div>
+      <div class="col-6 col-md-3">
+        <label>End Date</label>
+        <input type="date" name="end_date" class="form-control form-control-sm"
+               value="{{ end_date }}" min="{{ date_min }}" max="{{ date_max }}"/>
+      </div>
+      <div class="col-6 col-md-3">
+        <label>Granularity</label>
+        <select name="granularity" class="form-select form-select-sm">
+          {% for g in ['daily','weekly','monthly','yearly'] %}
+            <option value="{{ g }}" {% if g == gran %}selected{% endif %}>{{ g.title() }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-md-3">
+        <button type="submit" class="btn-apply w-100">
+          <i class="bi bi-funnel me-1"></i> Apply Filters
+        </button>
+      </div>
+    </div>
+    <div class="row g-3 align-items-center">
+      <div class="col-12">
+        <label class="mb-2">Ridership Range: <span id="ridLabel" style="color:var(--text);font-weight:700;">{{ "{:,}".format(min_rid) }} – {{ "{:,}".format(max_rid) }}</span></label>
+        <div class="d-flex align-items-center gap-3">
+          <span style="font-size:0.72rem;color:var(--muted);min-width:70px;">{{ "{:,}".format(rid_min) }}</span>
+          <input type="range" class="form-range flex-grow-1" id="ridSliderMin"
+                 min="{{ rid_min }}" max="{{ rid_max }}" value="{{ min_rid }}"
+                 oninput="updateRidLabel()"/>
+          <input type="range" class="form-range flex-grow-1" id="ridSliderMax"
+                 min="{{ rid_min }}" max="{{ rid_max }}" value="{{ max_rid }}"
+                 oninput="updateRidLabel()"/>
+          <span style="font-size:0.72rem;color:var(--muted);min-width:70px;text-align:right;">{{ "{:,}".format(rid_max) }}</span>
+          <input type="hidden" name="min_ridership" id="minRidInput" value="{{ min_rid }}"/>
+          <input type="hidden" name="max_ridership" id="maxRidInput" value="{{ max_rid }}"/>
+        </div>
+      </div>
+    </div>
+  </form>
+</div>
+
+<!-- KPI Cards -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3">
+    <div class="kpi-card">
+      <div class="kpi-icon-box" style="--kpi-bg:#F3EFFE; --kpi-fg:#8B5CF6;">
+        <i class="bi bi-people-fill"></i>
+      </div>
+      <div class="kpi-body">
+        <div class="kpi-label">Total Ridership</div>
+        <div class="kpi-value-row">
+          <span class="kpi-value">{{ "{:,.2f}".format(kpis.total_ridership / 1e7) }}Cr</span>
+          <span class="kpi-delta {% if kpis.yoy_growth_pct >= 0 %}up{% else %}down{% endif %}">
+            <i class="bi bi-arrow-{% if kpis.yoy_growth_pct >= 0 %}up{% else %}down{% endif %}"></i>
+            {{ '{:.1f}'.format(kpis.yoy_growth_pct|abs) }}%
+          </span>
+        </div>
+        <div class="kpi-sub">vs previous year</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="kpi-card">
+      <div class="kpi-icon-box" style="--kpi-bg:#FCE7F3; --kpi-fg:#EC4899;">
+        <i class="bi bi-person-fill"></i>
+      </div>
+      <div class="kpi-body">
+        <div class="kpi-label">Avg. Daily Ridership</div>
+        <div class="kpi-value-row">
+          <span class="kpi-value">{{ "{:,.2f}".format(kpis.avg_daily_ridership / 1e5) }}L</span>
+          <span class="kpi-delta {% if kpis.mom_growth_pct >= 0 %}up{% else %}down{% endif %}">
+            <i class="bi bi-arrow-{% if kpis.mom_growth_pct >= 0 %}up{% else %}down{% endif %}"></i>
+            {{ '{:.1f}'.format(kpis.mom_growth_pct|abs) }}%
+          </span>
+        </div>
+        <div class="kpi-sub">vs previous month</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="kpi-card">
+      <div class="kpi-icon-box" style="--kpi-bg:#E0F2F1; --kpi-fg:#14B8A6;">
+        <i class="bi bi-graph-up"></i>
+      </div>
+      <div class="kpi-body">
+        <div class="kpi-label">Peak Day</div>
+        <div class="kpi-value-row">
+          <span class="kpi-value">{{ "{:,.2f}".format(kpis.highest_ridership / 1e5) }}L</span>
+        </div>
+        <div class="kpi-sub">{{ kpis.highest_day }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="kpi-card">
+      <div class="kpi-icon-box" style="--kpi-bg:#FEF3C7; --kpi-fg:#F59E0B;">
+        <i class="bi bi-clock-fill"></i>
+      </div>
+      <div class="kpi-body">
+        <div class="kpi-label">Last 30 Days Avg</div>
+        <div class="kpi-value-row">
+          <span class="kpi-value">{{ "{:,.2f}".format(kpis.avg_30d_ridership / 1e5) }}L</span>
+        </div>
+        <div class="kpi-sub">Recent trend</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Row: Trend (wide) + Donut -->
+<div class="row g-3 mb-3">
+  <div class="col-12 col-lg-8">
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <span class="chart-card-title">Ridership Trend</span>
+        <span class="metric-pill"><i class="bi bi-calendar3"></i> {{ kpis.first_date }} → {{ kpis.last_date }}</span>
+      </div>
+      <div class="chart-card-body">
+        <div id="chart-trend" class="chart-container" style="min-height:340px;">
+          <div class="chart-loading"><div class="spinner-metro"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-12 col-lg-4">
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <span class="chart-card-title">Ticket Category Mix</span>
+      </div>
+      <div class="chart-card-body">
+        <div class="row align-items-center">
+          <div class="col-7">
+            <div id="chart-tickets" style="min-height:200px;">
+              <div class="chart-loading" style="min-height:200px;"><div class="spinner-metro"></div></div>
+            </div>
+          </div>
+          <div class="col-5">
+            {% for item in donut_legend %}
+            <div class="legend-row">
+              <span class="legend-dot" style="background:{{ item.color }}"></span>
+              <div>
+                <div class="legend-label">{{ item.label }}</div>
+                <div class="legend-value">{{ item.value }} ({{ item.pct }})</div>
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Row: Heatmap (full width) -->
+<div class="row g-3 mb-3">
+  <div class="col-12">
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <span class="chart-card-title">Ridership by Time of Day</span>
+        <span class="metric-pill"><i class="bi bi-info-circle"></i> Modeled from daily averages + typical commute pattern</span>
+      </div>
+      <div class="chart-card-body">
+        <div id="chart-heatmap" class="chart-container" style="min-height:280px;">
+          <div class="chart-loading"><div class="spinner-metro"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function updateRidLabel() {
+    const mn = parseInt(document.getElementById('ridSliderMin').value);
+    const mx = parseInt(document.getElementById('ridSliderMax').value);
+    const lo = Math.min(mn, mx), hi = Math.max(mn, mx);
+    document.getElementById('ridLabel').textContent =
+      lo.toLocaleString() + ' – ' + hi.toLocaleString();
+    document.getElementById('minRidInput').value = lo;
+    document.getElementById('maxRidInput').value = hi;
+  }
+
+  const charts = {{ charts | tojson }};
+  window.addEventListener('DOMContentLoaded', () => {
+    renderChart('chart-trend',   charts.trend);
+    renderChart('chart-tickets', charts.tickets);
+    renderChart('chart-heatmap', charts.heatmap);
+  });
+</script>
+{% endblock %}
